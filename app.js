@@ -261,7 +261,7 @@
             id: "archive-gallery",
             badge: "公有领域中世纪一手史料汇编",
             title: "英格兰历代君主史料画像图鉴（从“忏悔者”爱德华到亨利二世）",
-            img: "assets/gallery_all.png",
+            img: "assets/gallery_all.jpg",
             caption: "涵盖威塞克斯末代老王、1066选王哈罗德、诺曼王朝四王（及准女王玛蒂尔达）至金雀花开国君主亨利二世。",
           })}
           ${renderMediaBlock({
