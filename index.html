@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="parchment" data-fontsize="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>王冠与牌桌：英国千年史的底层追问 · 第一大章（1066—1154）</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Reading Progress Gold Line -->
+  <div class="progress-track" aria-hidden="true">
+    <div class="progress-bar" id="readingProgress"></div>
+  </div>
+
+  <!-- Sticky Control Bar -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand-mini">
+        <span class="brand-crown">♛</span>
+        <span class="brand-title">王冠与牌桌</span>
+        <span class="brand-sep">·</span>
+        <span class="brand-vol">第一大章（1066—1154）</span>
+      </a>
+
+      <div class="toolbar" role="toolbar" aria-label="阅读设置">
+        <div class="tool-group" role="group" aria-label="阅读视图">
+          <button type="button" class="tool-btn active" data-view="single" id="btnViewSingle">分章精读</button>
+          <button type="button" class="tool-btn" data-view="all" id="btnViewAll">全卷连读</button>
+        </div>
+
+        <div class="tool-group" role="group" aria-label="字号调节">
+          <button type="button" class="tool-btn" data-size="sm">A-</button>
+          <button type="button" class="tool-btn active" data-size="md">标准</button>
+          <button type="button" class="tool-btn" data-size="lg">A+</button>
+        </div>
+
+        <button type="button" class="theme-toggle" id="btnTheme" title="切换羊皮日间 / 烛光夜读">
+          <span class="theme-icon" id="themeIcon">☾</span>
+          <span class="theme-label" id="themeLabel">烛光夜读</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Masthead: Candlelit Norman Stone & Velvet Table -->
+  <section class="hero" id="top">
+    <div class="hero-grain" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <div class="hero-cover-wrap">
+        <div class="book-3d" id="heroCoverTrigger" title="点击放大专栏封面">
+          <img src="assets/cover.jpg" alt="《王冠与牌桌：英国千年史的底层追问》封面" class="hero-cover-img" />
+          <div class="book-spine-sheen"></div>
+        </div>
+      </div>
+
+      <div class="hero-copy">
+        <div class="hero-kicker">
+          <span class="wax-dot"></span>
+          <span>知乎硬核通俗历史专栏 · 在线典藏读本</span>
+        </div>
+        <h1 class="hero-title" id="bookTitle">王冠与牌桌</h1>
+        <p class="hero-subtitle" id="bookSubtitle">英国千年史的底层追问</p>
+        <blockquote class="hero-bio" id="bookBio"></blockquote>
+
+        <div class="volume-banner">
+          <div class="volume-meta">
+            <span class="volume-tag" id="volNum">第一大章 · VOLUME I</span>
+            <span class="volume-years" id="volYears">1066 — 1154</span>
+          </div>
+          <h2 class="volume-name" id="volTitle">诺曼征服与国家重塑</h2>
+          <p class="volume-desc" id="volSummary"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Chronological Timeline Strip -->
+    <div class="timeline-strip">
+      <div class="timeline-label">第一大章 · 88年编年史坐标（点击直达对应篇章）</div>
+      <div class="timeline-nodes" id="timelineNodes"></div>
+    </div>
+  </section>
+
+  <!-- Main Editorial Workspace -->
+  <main class="workspace" id="readerStart">
+    <!-- Left Sticky Navigation Rail -->
+    <aside class="sidebar" aria-label="章节与人物索引">
+      <div class="sidebar-card">
+        <div class="sidebar-heading">第一大章 · 三小章目录</div>
+        <nav class="chapter-nav" id="chapterNav"></nav>
+
+        <div class="sidebar-divider"></div>
+
+        <div class="sidebar-heading">按出场顺序检索君主与血脉图</div>
+        <p class="sidebar-hint">点击任一人物或世系图，直接跳转至其在正文首次登场的历史时刻：</p>
+        <div class="cast-nav" id="castNav"></div>
+      </div>
+    </aside>
+
+    <!-- Reading Folio Column -->
+    <section class="folio-area">
+      <!-- Mobile Chapter Tabs -->
+      <div class="mobile-tabs" id="mobileTabs"></div>
+
+      <!-- Dynamic Chapters Container -->
+      <div id="chaptersContainer"></div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-ornament">✦ ♛ ✦</div>
+      <p class="footer-title">《王冠与牌桌：英国千年史的底层追问》 · 第一大章完（1066—1154）</p>
+      <p class="footer-sub">下一卷预告：第二大章《金雀花王朝与制度拐点（1154—1337）》—— 安茹帝国、狮心王理查、无地王约翰与1215《大宪章》</p>
+    </div>
+  </footer>
+
+  <!-- Fullscreen High-Res Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="lightbox-backdrop" id="lightboxBackdrop"></div>
+    <div class="lightbox-content">
+      <div class="lightbox-bar">
+        <span class="lightbox-title" id="lightboxTitle"></span>
+        <div class="lightbox-actions">
+          <button type="button" class="lb-btn" id="btnZoomToggle">放大细节 +</button>
+          <button type="button" class="lb-btn lb-close" id="btnLightboxClose" aria-label="关闭">✕ 关闭</button>
+        </div>
+      </div>
+      <div class="lightbox-stage" id="lightboxStage">
+        <img src="" alt="" id="lightboxImg" />
+      </div>
+      <p class="lightbox-caption" id="lightboxCaption"></p>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
