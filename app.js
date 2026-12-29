@@ -2,13 +2,38 @@
   const data = window.BOOK_DATA;
   if (!data) return;
 
+  const STORAGE_KEY = "crown_and_table_reader_v1";
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
+  } catch (_) {}
+
   const state = {
-    viewMode: "single", // "single" | "all" | "archive"
-    currentChapter: 0,  // 0, 1, 2, or 3 (archive)
-    theme: "parchment",
-    fontSize: "md",
+    viewMode: saved.viewMode === "all" || saved.viewMode === "archive" ? saved.viewMode : "single",
+    currentChapter: typeof saved.currentChapter === "number" ? saved.currentChapter : 0,
+    activeActId: null,
+    theme: saved.theme === "candle" ? "candle" : "parchment",
+    fontSize: ["sm", "md", "lg"].includes(saved.fontSize) ? saved.fontSize : "md",
     zoomed: false,
   };
+
+  function persistState() {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          viewMode: state.viewMode,
+          currentChapter: state.currentChapter,
+          theme: state.theme,
+          fontSize: state.fontSize,
+        })
+      );
+    } catch (_) {}
+  }
+
+  // Apply saved theme & fontSize upfront
+  document.documentElement.setAttribute("data-theme", state.theme);
+  document.documentElement.setAttribute("data-fontsize", state.fontSize);
 
   // Populate Hero Metadata
   document.getElementById("bookTitle").textContent = data.bookTitle;
@@ -52,9 +77,11 @@
     tlContainer.appendChild(btn);
   });
 
-  // Render Left Chapter Nav & Mobile Tabs
+  // Render Left Chapter Nav, Nested Act Sub-Nav & Mobile Tabs
   const chNav = document.getElementById("chapterNav");
   const mobileTabs = document.getElementById("mobileTabs");
+  const actRibbon = document.getElementById("actRibbon");
+  const actRibbonInner = document.getElementById("actRibbonInner");
 
   function buildNavButtons() {
     chNav.innerHTML = "";
@@ -66,12 +93,14 @@
         code: ch.code,
         title: ch.shortTitle,
         years: ch.years,
+        acts: ch.acts || [],
       })),
       {
         idx: 3,
         code: "卷末典藏图鉴",
         title: "八位登场君主与双血脉总览",
         years: "1042 — 1154 史料全集",
+        acts: [],
       },
     ];
 
@@ -92,6 +121,7 @@
         if (item.idx === 3) {
           state.viewMode = "archive";
           state.currentChapter = 3;
+          persistState();
           syncViewButtons();
           renderMain();
           scrollToReader();
@@ -108,6 +138,28 @@
       });
       chNav.appendChild(btn);
 
+      // Render nested 5-act list under active chapter (or all chapters in "all" mode)
+      if (item.acts && item.acts.length && (isActive || state.viewMode === "all")) {
+        const subWrap = document.createElement("div");
+        subWrap.className = "ch-sub-acts";
+        item.acts.forEach((act) => {
+          const sBtn = document.createElement("button");
+          sBtn.type = "button";
+          sBtn.className = "ch-sub-act-btn" + (state.activeActId === act.id ? " active" : "");
+          sBtn.setAttribute("data-sidebar-act", act.id);
+          sBtn.innerHTML = `
+            <span class="ch-sub-act-left">
+              <span class="ch-sub-act-num">${act.num}</span>
+              <span class="ch-sub-act-title">${act.title}</span>
+            </span>
+            <span class="ch-sub-act-mins">${act.mins}分</span>
+          `;
+          sBtn.addEventListener("click", () => jumpToAct(item.idx, act.id));
+          subWrap.appendChild(sBtn);
+        });
+        chNav.appendChild(subWrap);
+      }
+
       const mBtn = document.createElement("button");
       mBtn.type = "button";
       mBtn.className = "tool-btn" + (isActive ? " active" : "");
@@ -118,6 +170,57 @@
       mBtn.addEventListener("click", () => btn.click());
       mobileTabs.appendChild(mBtn);
     });
+  }
+
+  function renderActRibbon() {
+    if (state.viewMode === "archive") {
+      actRibbon.hidden = true;
+      return;
+    }
+    actRibbonInner.innerHTML = "";
+
+    if (state.viewMode === "single") {
+      const ch = data.chapters[state.currentChapter] || data.chapters[0];
+      const acts = ch.acts || [];
+      if (!acts.length) {
+        actRibbon.hidden = true;
+        return;
+      }
+      actRibbon.hidden = false;
+      const tag = document.createElement("span");
+      tag.className = "act-ribbon-tag";
+      tag.textContent = `第${ch.index}小章 · 五幕跳读`;
+      actRibbonInner.appendChild(tag);
+
+      acts.forEach((act) => {
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "act-pill" + (state.activeActId === act.id ? " active" : "");
+        pill.setAttribute("data-ribbon-act", act.id);
+        pill.innerHTML = `<span class="act-pill-num">${act.num}</span><span>${act.title}</span>`;
+        pill.addEventListener("click", () => jumpToAct(state.currentChapter, act.id));
+        actRibbonInner.appendChild(pill);
+      });
+    } else {
+      // In "all" full-volume mode, show quick chapter+act pills for current volume
+      actRibbon.hidden = false;
+      const tag = document.createElement("span");
+      tag.className = "act-ribbon-tag";
+      tag.textContent = "全卷十五幕速跳";
+      actRibbonInner.appendChild(tag);
+
+      data.chapters.forEach((ch, cIdx) => {
+        (ch.acts || []).forEach((act) => {
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.className = "act-pill" + (state.activeActId === act.id ? " active" : "");
+          pill.setAttribute("data-ribbon-act", act.id);
+          pill.innerHTML = `<span class="act-pill-num">${cIdx + 1}-${act.num}</span><span>${act.title}</span>`;
+          pill.addEventListener("click", () => jumpToAct(cIdx, act.id));
+          actRibbonInner.appendChild(pill);
+        });
+      });
+    }
   }
 
   // Render Cast & Bloodline Quick-Jump List
@@ -142,6 +245,27 @@
     });
     castNav.appendChild(btn);
   });
+
+  function renderSceneBlock(s) {
+    if (s.isOpening) {
+      return `
+        <div class="scene-break opening" id="act-${s.id}" data-act-anchor="${s.id}">
+          <div>
+            <span class="scene-ornament">${s.label} · ${s.num}</span>
+            <h3 class="scene-title">${s.title}</h3>
+          </div>
+          <div class="scene-sub">本幕约 ${s.chars.toLocaleString()} 字 · 阅读约 ${s.mins} 分钟</div>
+        </div>
+      `;
+    }
+    return `
+      <div class="scene-break" id="act-${s.id}" data-act-anchor="${s.id}">
+        <div class="scene-ornament">${s.label} · ${s.num}</div>
+        <h3 class="scene-title">${s.title}</h3>
+        <div class="scene-sub">本幕约 ${s.chars.toLocaleString()} 字 · 阅读约 ${s.mins} 分钟</div>
+      </div>
+    `;
+  }
 
   function renderMediaBlock(m) {
     if (m.kind === "monarch") {
@@ -185,11 +309,45 @@
     `;
   }
 
+  function buildActTocHTML(ch, chIdx) {
+    const acts = ch.acts || [];
+    if (!acts.length) return "";
+    const totalWan = (ch.totalChars / 10000).toFixed(2).replace(/0$/, "");
+    const cards = acts
+      .map(
+        (act) => `
+        <button type="button" class="ch-act-card-btn" data-jump-ch="${chIdx}" data-jump-act="${act.id}">
+          <span class="ch-act-card-main">
+            <span class="ch-act-badge">${act.num}</span>
+            <span class="ch-act-name">${act.title}</span>
+          </span>
+          <span class="ch-act-time">约${act.mins}分</span>
+        </button>
+      `
+      )
+      .join("");
+
+    return `
+      <div class="ch-act-toc" aria-label="本章分幕导览">
+        <div class="ch-act-toc-head">
+          <span class="ch-act-toc-label">❖ 本章折子戏 · 共分五幕（点击任一幕直达）</span>
+          <span class="ch-act-toc-meta">全文约 ${totalWan} 万字 · 每幕 3～5 分钟，随时换气续读</span>
+        </div>
+        <div class="ch-act-toc-grid">
+          ${cards}
+        </div>
+      </div>
+    `;
+  }
+
   function buildChapterHTML(ch, idx, includePager) {
     const bodyHTML = ch.blocks
       .map((blk) => {
         if (blk.type === "p") {
           return `<p class="prose-p">${blk.html}</p>`;
+        }
+        if (blk.type === "scene") {
+          return renderSceneBlock(blk.data);
         }
         return renderMediaBlock(blk.data);
       })
@@ -236,6 +394,7 @@
           </div>
           <h2 class="ch-title">${ch.title}</h2>
           <div class="ch-lead">${ch.lead}</div>
+          ${buildActTocHTML(ch, idx)}
         </header>
         <div class="ch-body">
           ${bodyHTML}
@@ -298,7 +457,20 @@
   const container = document.getElementById("chaptersContainer");
 
   function renderMain() {
+    if (state.viewMode === "single") {
+      const ch = data.chapters[state.currentChapter] || data.chapters[0];
+      if (ch.acts && ch.acts.length) {
+        state.activeActId = ch.acts[0].id;
+      }
+    } else if (state.viewMode === "all" && data.chapters[0]?.acts?.length) {
+      state.activeActId = data.chapters[0].acts[0].id;
+    } else {
+      state.activeActId = null;
+    }
+
     buildNavButtons();
+    renderActRibbon();
+
     if (state.viewMode === "archive") {
       container.innerHTML = buildArchiveHTML();
     } else if (state.viewMode === "all") {
@@ -310,6 +482,7 @@
       container.innerHTML = buildChapterHTML(ch, state.currentChapter, true);
     }
     bindDynamicEvents();
+    updateActiveActOnScroll();
   }
 
   function bindDynamicEvents() {
@@ -319,6 +492,7 @@
         if (target === 3) {
           state.viewMode = "archive";
           state.currentChapter = 3;
+          persistState();
           syncViewButtons();
           renderMain();
           scrollToReader();
@@ -327,6 +501,14 @@
           syncViewButtons();
           switchChapter(target, true);
         }
+      });
+    });
+
+    container.querySelectorAll("[data-jump-act]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const chIdx = parseInt(btn.getAttribute("data-jump-ch"), 10);
+        const actId = btn.getAttribute("data-jump-act");
+        jumpToAct(chIdx, actId);
       });
     });
 
@@ -350,15 +532,38 @@
   function switchChapter(idx, doScroll) {
     state.currentChapter = idx;
     if (state.viewMode === "archive") state.viewMode = "single";
+    persistState();
     syncViewButtons();
     renderMain();
     if (doScroll) scrollToReader();
+  }
+
+  function jumpToAct(chapterIdx, actId) {
+    if (state.viewMode !== "all" && state.currentChapter !== chapterIdx) {
+      state.viewMode = "single";
+      state.currentChapter = chapterIdx;
+      persistState();
+      syncViewButtons();
+      renderMain();
+    }
+    requestAnimationFrame(() => {
+      const target = document.getElementById(`act-${actId}`);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        setActiveAct(actId);
+        target.classList.remove("flash-focus");
+        void target.offsetWidth;
+        target.classList.add("flash-focus");
+        setTimeout(() => target.classList.remove("flash-focus"), 1800);
+      }
+    });
   }
 
   function jumpToMedia(chapterIdx, mediaId) {
     if (state.viewMode !== "all") {
       state.viewMode = "single";
       state.currentChapter = chapterIdx;
+      persistState();
       syncViewButtons();
       renderMain();
     }
@@ -374,6 +579,37 @@
     });
   }
 
+  function setActiveAct(actId) {
+    if (!actId || state.activeActId === actId) return;
+    state.activeActId = actId;
+
+    document.querySelectorAll("[data-ribbon-act]").forEach((pill) => {
+      const match = pill.getAttribute("data-ribbon-act") === actId;
+      pill.classList.toggle("active", match);
+      if (match) {
+        pill.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
+    });
+
+    document.querySelectorAll("[data-sidebar-act]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-sidebar-act") === actId);
+    });
+  }
+
+  function updateActiveActOnScroll() {
+    const anchors = container.querySelectorAll("[data-act-anchor]");
+    if (!anchors.length) return;
+    const threshold = 165;
+    let currentId = anchors[0].getAttribute("data-act-anchor");
+    anchors.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= threshold) {
+        currentId = el.getAttribute("data-act-anchor");
+      }
+    });
+    setActiveAct(currentId);
+  }
+
   // Toolbar Controls
   const btnSingle = document.getElementById("btnViewSingle");
   const btnAll = document.getElementById("btnViewAll");
@@ -386,20 +622,24 @@
   btnSingle.addEventListener("click", () => {
     state.viewMode = "single";
     if (state.currentChapter > 2) state.currentChapter = 0;
+    persistState();
     syncViewButtons();
     renderMain();
   });
 
   btnAll.addEventListener("click", () => {
     state.viewMode = "all";
+    persistState();
     syncViewButtons();
     renderMain();
   });
 
   document.querySelectorAll("[data-size]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-size") === state.fontSize);
     btn.addEventListener("click", () => {
       const sz = btn.getAttribute("data-size");
       state.fontSize = sz;
+      persistState();
       document.documentElement.setAttribute("data-fontsize", sz);
       document.querySelectorAll("[data-size]").forEach((b) => b.classList.toggle("active", b === btn));
     });
@@ -408,9 +648,7 @@
   const btnTheme = document.getElementById("btnTheme");
   const themeIcon = document.getElementById("themeIcon");
   const themeLabel = document.getElementById("themeLabel");
-  btnTheme.addEventListener("click", () => {
-    state.theme = state.theme === "parchment" ? "candle" : "parchment";
-    document.documentElement.setAttribute("data-theme", state.theme);
+  function syncThemeBtn() {
     if (state.theme === "candle") {
       themeIcon.textContent = "☀";
       themeLabel.textContent = "羊皮日间";
@@ -418,6 +656,13 @@
       themeIcon.textContent = "☾";
       themeLabel.textContent = "烛光夜读";
     }
+  }
+  syncThemeBtn();
+  btnTheme.addEventListener("click", () => {
+    state.theme = state.theme === "parchment" ? "candle" : "parchment";
+    persistState();
+    document.documentElement.setAttribute("data-theme", state.theme);
+    syncThemeBtn();
   });
 
   // Hero cover click -> lightbox
@@ -466,18 +711,27 @@
     if (e.key === "Escape" && lb.classList.contains("open")) closeLightbox();
   });
 
-  // Reading Progress Bar
+  // Reading Progress Bar + Active Act Scroll-Spy
   const progressBar = document.getElementById("readingProgress");
+  let ticking = false;
   window.addEventListener(
     "scroll",
     () => {
-      const docH = document.documentElement.scrollHeight - window.innerHeight;
-      const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
-      progressBar.style.width = pct.toFixed(1) + "%";
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          const docH = document.documentElement.scrollHeight - window.innerHeight;
+          const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
+          progressBar.style.width = pct.toFixed(1) + "%";
+          updateActiveActOnScroll();
+          ticking = false;
+        });
+        ticking = true;
+      }
     },
     { passive: true }
   );
 
   // Initial Render
+  syncViewButtons();
   renderMain();
 })();
