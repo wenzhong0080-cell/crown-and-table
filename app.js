@@ -2,15 +2,21 @@
   const data = window.BOOK_DATA;
   if (!data) return;
 
-  const STORAGE_KEY = "crown_and_table_reader_v1";
+  const STORAGE_KEY = "crown_and_table_reader_v2";
   let saved = {};
   try {
     saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
   } catch (_) {}
 
+  const maxChapterIdx = data.chapters.length - 1;
+  const initCh =
+    typeof saved.currentChapter === "number" && saved.currentChapter >= 0 && saved.currentChapter <= maxChapterIdx
+      ? saved.currentChapter
+      : 0;
+
   const state = {
     viewMode: saved.viewMode === "all" || saved.viewMode === "archive" ? saved.viewMode : "single",
-    currentChapter: typeof saved.currentChapter === "number" ? saved.currentChapter : 0,
+    currentChapter: initCh,
     activeActId: null,
     theme: saved.theme === "candle" ? "candle" : "parchment",
     fontSize: ["sm", "md", "lg"].includes(saved.fontSize) ? saved.fontSize : "md",
@@ -50,13 +56,14 @@
     ch.blocks.forEach((blk) => {
       if (blk.type === "media") {
         const m = blk.data;
-        if (m.kind === "monarch" || m.kind === "chart") {
+        if (!m.hideFromCast && (m.kind === "monarch" || m.kind === "chart")) {
+          const chTag = ch.shortCode || ch.code.split("·")[0].trim();
           castRegistry.push({
             id: m.id,
             kind: m.kind,
             chapterIdx: chIdx,
             name: m.kind === "monarch" ? m.name : m.title,
-            sub: m.kind === "monarch" ? `${ch.code.split("·")[0].trim()}登场 · ${m.reign}` : `${ch.code.split("·")[0].trim()} · 世系大图`,
+            sub: m.kind === "monarch" ? `${chTag}登场 · ${m.reign}` : `${chTag} · 世系大图`,
             img: m.img,
           });
         }
@@ -77,7 +84,7 @@
     tlContainer.appendChild(btn);
   });
 
-  // Render Left Chapter Nav, Nested Act Sub-Nav & Mobile Tabs
+  // Render Left Chapter Nav (grouped by Volume), Nested Act Sub-Nav & Mobile Tabs
   const chNav = document.getElementById("chapterNav");
   const mobileTabs = document.getElementById("mobileTabs");
   const actRibbon = document.getElementById("actRibbon");
@@ -87,62 +94,44 @@
     chNav.innerHTML = "";
     mobileTabs.innerHTML = "";
 
-    const navItems = [
-      ...data.chapters.map((ch, idx) => ({
-        idx,
-        code: ch.code,
-        title: ch.shortTitle,
-        years: ch.years,
-        acts: ch.acts || [],
-      })),
-      {
-        idx: 3,
-        code: "卷末典藏图鉴",
-        title: "八位登场君主与双血脉总览",
-        years: "1042 — 1154 史料全集",
-        acts: [],
-      },
-    ];
+    let lastVolId = null;
 
-    navItems.forEach((item) => {
-      const isActive =
-        (state.viewMode === "single" && state.currentChapter === item.idx) ||
-        (state.viewMode === "archive" && item.idx === 3);
+    data.chapters.forEach((ch, idx) => {
+      if (ch.volGroup && ch.volGroup !== lastVolId) {
+        lastVolId = ch.volGroup;
+        const hdr = document.createElement("div");
+        hdr.className = "vol-group-header";
+        hdr.innerHTML = `<span>${ch.volGroup}</span><span>${ch.volYears || ""}</span>`;
+        chNav.appendChild(hdr);
+      }
+
+      const isActive = state.viewMode === "single" && state.currentChapter === idx;
+      const newBadge = ch.isNew ? `<span class="new-badge">新更</span>` : "";
 
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "ch-nav-btn" + (isActive ? " active" : "");
       btn.innerHTML = `
-        <span class="ch-nav-code">${item.code}</span>
-        <span class="ch-nav-title">${item.title}</span>
-        <span class="ch-nav-years">${item.years}</span>
+        <span class="ch-nav-code">${ch.code}${newBadge}</span>
+        <span class="ch-nav-title">${ch.shortTitle}</span>
+        <span class="ch-nav-years">${ch.years}</span>
       `;
       btn.addEventListener("click", () => {
-        if (item.idx === 3) {
-          state.viewMode = "archive";
-          state.currentChapter = 3;
-          persistState();
-          syncViewButtons();
-          renderMain();
-          scrollToReader();
+        if (state.viewMode === "all") {
+          const el = document.getElementById(`chapter-sheet-${idx}`);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
         } else {
-          if (state.viewMode === "all") {
-            const el = document.getElementById(`chapter-sheet-${item.idx}`);
-            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-          } else {
-            state.viewMode = "single";
-            syncViewButtons();
-            switchChapter(item.idx, true);
-          }
+          state.viewMode = "single";
+          syncViewButtons();
+          switchChapter(idx, true);
         }
       });
       chNav.appendChild(btn);
 
-      // Render nested 5-act list under active chapter (or all chapters in "all" mode)
-      if (item.acts && item.acts.length && (isActive || state.viewMode === "all")) {
+      if (ch.acts && ch.acts.length && (isActive || state.viewMode === "all")) {
         const subWrap = document.createElement("div");
         subWrap.className = "ch-sub-acts";
-        item.acts.forEach((act) => {
+        ch.acts.forEach((act) => {
           const sBtn = document.createElement("button");
           sBtn.type = "button";
           sBtn.className = "ch-sub-act-btn" + (state.activeActId === act.id ? " active" : "");
@@ -154,7 +143,7 @@
             </span>
             <span class="ch-sub-act-mins">${act.mins}分</span>
           `;
-          sBtn.addEventListener("click", () => jumpToAct(item.idx, act.id));
+          sBtn.addEventListener("click", () => jumpToAct(idx, act.id));
           subWrap.appendChild(sBtn);
         });
         chNav.appendChild(subWrap);
@@ -166,10 +155,44 @@
       mBtn.style.border = "1px solid var(--border-gold)";
       mBtn.style.borderRadius = "6px";
       mBtn.style.whiteSpace = "nowrap";
-      mBtn.textContent = item.idx < 3 ? `第${item.idx + 1}小章` : "君主图鉴";
+      mBtn.textContent = ch.mobileLabel || `第${idx + 1}篇`;
       mBtn.addEventListener("click", () => btn.click());
       mobileTabs.appendChild(mBtn);
     });
+
+    // Archive Item at bottom of nav
+    const archHdr = document.createElement("div");
+    archHdr.className = "vol-group-header";
+    archHdr.innerHTML = `<span>典藏档案馆</span><span>史料图版</span>`;
+    chNav.appendChild(archHdr);
+
+    const archActive = state.viewMode === "archive";
+    const archBtn = document.createElement("button");
+    archBtn.type = "button";
+    archBtn.className = "ch-nav-btn" + (archActive ? " active" : "");
+    archBtn.innerHTML = `
+      <span class="ch-nav-code">全书典藏图鉴</span>
+      <span class="ch-nav-title">登场君主、群星与双血脉总览</span>
+      <span class="ch-nav-years">1042 — 1189 史料全集</span>
+    `;
+    archBtn.addEventListener("click", () => {
+      state.viewMode = "archive";
+      persistState();
+      syncViewButtons();
+      renderMain();
+      scrollToReader();
+    });
+    chNav.appendChild(archBtn);
+
+    const mArchBtn = document.createElement("button");
+    mArchBtn.type = "button";
+    mArchBtn.className = "tool-btn" + (archActive ? " active" : "");
+    mArchBtn.style.border = "1px solid var(--border-gold)";
+    mArchBtn.style.borderRadius = "6px";
+    mArchBtn.style.whiteSpace = "nowrap";
+    mArchBtn.textContent = "君主图鉴";
+    mArchBtn.addEventListener("click", () => archBtn.click());
+    mobileTabs.appendChild(mArchBtn);
   }
 
   function renderActRibbon() {
@@ -186,10 +209,12 @@
         actRibbon.hidden = true;
         return;
       }
+      const CN_NUMS = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+      const actCountWord = CN_NUMS[acts.length] || String(acts.length);
       actRibbon.hidden = false;
       const tag = document.createElement("span");
       tag.className = "act-ribbon-tag";
-      tag.textContent = `第${ch.index}小章 · 五幕跳读`;
+      tag.textContent = `${ch.mobileLabel || "第" + ch.index + "篇"} · ${actCountWord}幕跳读`;
       actRibbonInner.appendChild(tag);
 
       acts.forEach((act) => {
@@ -202,11 +227,11 @@
         actRibbonInner.appendChild(pill);
       });
     } else {
-      // In "all" full-volume mode, show quick chapter+act pills for current volume
       actRibbon.hidden = false;
+      const totalActs = data.chapters.reduce((acc, c) => acc + (c.acts ? c.acts.length : 0), 0);
       const tag = document.createElement("span");
       tag.className = "act-ribbon-tag";
-      tag.textContent = "全卷十五幕速跳";
+      tag.textContent = `全书${totalActs}幕速跳`;
       actRibbonInner.appendChild(tag);
 
       data.chapters.forEach((ch, cIdx) => {
@@ -312,6 +337,8 @@
   function buildActTocHTML(ch, chIdx) {
     const acts = ch.acts || [];
     if (!acts.length) return "";
+    const CN_NUMS = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+    const actCountWord = CN_NUMS[acts.length] || String(acts.length);
     const totalWan = (ch.totalChars / 10000).toFixed(2).replace(/0$/, "");
     const cards = acts
       .map(
@@ -330,8 +357,8 @@
     return `
       <div class="ch-act-toc" aria-label="本章分幕导览">
         <div class="ch-act-toc-head">
-          <span class="ch-act-toc-label">❖ 本章折子戏 · 共分五幕（点击任一幕直达）</span>
-          <span class="ch-act-toc-meta">全文约 ${totalWan} 万字 · 每幕 3～5 分钟，随时换气续读</span>
+          <span class="ch-act-toc-label">❖ 本章折子戏 · 共分${actCountWord}幕（点击任一幕直达）</span>
+          <span class="ch-act-toc-meta">全文约 ${totalWan} 万字 · 每幕 3～6 分钟，随时换气续读</span>
         </div>
         <div class="ch-act-toc-grid">
           ${cards}
@@ -361,7 +388,7 @@
       if (prev) {
         pagerHTML += `
           <button type="button" class="pager-btn prev" data-goto="${idx - 1}">
-            <span class="pager-dir">← 上一小章（${prev.years}）</span>
+            <span class="pager-dir">← 上一篇（${prev.years}）</span>
             <span class="pager-name">${prev.shortTitle}</span>
           </button>
         `;
@@ -369,15 +396,15 @@
       if (next) {
         pagerHTML += `
           <button type="button" class="pager-btn next" data-goto="${idx + 1}">
-            <span class="pager-dir">下一小章（${next.years}） →</span>
+            <span class="pager-dir">下一篇（${next.years}） →</span>
             <span class="pager-name">${next.shortTitle}</span>
           </button>
         `;
       } else {
         pagerHTML += `
-          <button type="button" class="pager-btn next" data-goto="3">
-            <span class="pager-dir">第一大章收官 · 查看卷末典藏 →</span>
-            <span class="pager-name">1042—1154 八位登场君主与双血脉总览</span>
+          <button type="button" class="pager-btn next" data-goto="archive">
+            <span class="pager-dir">查看全书视觉档案馆 →</span>
+            <span class="pager-name">1042—1189 登场君主、骑士群星与双血脉总览</span>
           </button>
         `;
       }
@@ -405,23 +432,41 @@
   }
 
   function buildArchiveHTML() {
+    const lastIdx = data.chapters.length - 1;
+    const lastCh = data.chapters[lastIdx];
     return `
       <article class="chapter-sheet" id="chapter-sheet-archive">
         <header class="ch-header">
-          <div class="ch-eyebrow">第一大章 · 卷末视觉档案馆</div>
-          <h2 class="ch-title">1042—1154 登场君主全图鉴与双血脉谱系总览</h2>
+          <div class="ch-eyebrow">全书 · 视觉档案馆（1042—1189）</div>
+          <h2 class="ch-title">登场君主、时代群星与双血脉谱系总览</h2>
           <div class="ch-lead">
-            11至12世纪欧洲尚无油画，君主真容皆留存于亚麻刺绣（如《贝叶挂毯》）与修道院羊皮彩绘手抄本之中。本馆汇总第一大章全部八位核心君主/争位者一手史料画像，以及贯穿全卷的两张王室血脉世系图（点击任意图版均可全屏放大精读）。
+            11至12世纪欧洲尚无油画，君主与骑士真容皆留存于亚麻刺绣（《贝叶挂毯》）、修道院彩绘手抄本与教堂石雕卧像之中。本馆汇总前两卷全部核心史料真迹图版与血脉世系图（点击任意图版均可全屏放大精读）。
           </div>
         </header>
         <div class="archive-grid">
           ${renderMediaBlock({
             kind: "chart",
             id: "archive-gallery",
-            badge: "公有领域中世纪一手史料汇编",
+            badge: "第一大章 · 公有领域中世纪一手史料汇编",
             title: "英格兰历代君主史料画像图鉴（从“忏悔者”爱德华到亨利二世）",
             img: "assets/gallery_all.jpg",
             caption: "涵盖威塞克斯末代老王、1066选王哈罗德、诺曼王朝四王（及准女王玛蒂尔达）至金雀花开国君主亨利二世。",
+          })}
+          ${renderMediaBlock({
+            kind: "artifact",
+            id: "archive-becket",
+            badge: "第二大章 · 13世纪金箔手抄本真迹",
+            title: "1170年坎特伯雷大教堂贝克特遇刺图（《卡罗诗篇》）",
+            img: "assets/ev_becket.jpg",
+            caption: "沃尔特斯艺术博物馆藏13世纪彩绘手抄本：四名骑士劈向贝克特，右侧伸臂挡剑受伤的正是记录亨利二世名言的目击修道士爱德华·格里姆。",
+          })}
+          ${renderMediaBlock({
+            kind: "artifact",
+            id: "archive-marshal",
+            badge: "第二大章 · 伦敦圣殿教堂13世纪骑士真迹",
+            title: "“欧洲史上最伟大骑士”威廉·马歇尔锁子甲石雕卧像",
+            img: "assets/k10_marshal.jpg",
+            caption: "五岁险遭亲爹舍弃、一生五百场比武不败、勒芒火海孤身断后逼退狮心王却绝不杀无甲之敌的中世纪骑士精神化身。",
           })}
           ${renderMediaBlock({
             kind: "chart",
@@ -445,9 +490,9 @@
             <span class="pager-dir">← 返回卷首重温</span>
             <span class="pager-name">第一小章：为什么英国不立幼主“挟天子”？</span>
           </button>
-          <button type="button" class="pager-btn next" data-goto="2">
-            <span class="pager-dir">← 返回上一章</span>
-            <span class="pager-name">第三小章：欧洲何时死守一夫一妻与私生子禁令？</span>
+          <button type="button" class="pager-btn next" data-goto="${lastIdx}">
+            <span class="pager-dir">← 返回最新更新章节</span>
+            <span class="pager-name">${lastCh.shortTitle}</span>
           </button>
         </div>
       </article>
@@ -488,15 +533,15 @@
   function bindDynamicEvents() {
     container.querySelectorAll("[data-goto]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const target = parseInt(btn.getAttribute("data-goto"), 10);
-        if (target === 3) {
+        const val = btn.getAttribute("data-goto");
+        if (val === "archive") {
           state.viewMode = "archive";
-          state.currentChapter = 3;
           persistState();
           syncViewButtons();
           renderMain();
           scrollToReader();
         } else {
+          const target = parseInt(val, 10);
           state.viewMode = "single";
           syncViewButtons();
           switchChapter(target, true);
@@ -621,7 +666,7 @@
 
   btnSingle.addEventListener("click", () => {
     state.viewMode = "single";
-    if (state.currentChapter > 2) state.currentChapter = 0;
+    if (state.currentChapter > maxChapterIdx) state.currentChapter = 0;
     persistState();
     syncViewButtons();
     renderMain();
