@@ -1042,6 +1042,18 @@ html[data-theme="candle"] .ch-body p.prose-p strong {
   color: var(--gold-light);
 }
 
+.ch-body p.prose-p .hist-en {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 0.91em;
+  color: var(--ink-secondary);
+  letter-spacing: 0.01em;
+}
+
+html[data-theme="candle"] .ch-body p.prose-p .hist-en {
+  color: #cab99e;
+}
+
 /* ==========================================================================
    Inline Monarch Entrance Cards & Bloodline Plates
    ========================================================================== */
