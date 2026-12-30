@@ -151,10 +151,7 @@
 
       const mBtn = document.createElement("button");
       mBtn.type = "button";
-      mBtn.className = "tool-btn" + (isActive ? " active" : "");
-      mBtn.style.border = "1px solid var(--border-gold)";
-      mBtn.style.borderRadius = "6px";
-      mBtn.style.whiteSpace = "nowrap";
+      mBtn.className = "mobile-tab-btn" + (isActive ? " active" : "");
       mBtn.textContent = ch.mobileLabel || `第${idx + 1}篇`;
       mBtn.addEventListener("click", () => btn.click());
       mobileTabs.appendChild(mBtn);
@@ -186,10 +183,7 @@
 
     const mArchBtn = document.createElement("button");
     mArchBtn.type = "button";
-    mArchBtn.className = "tool-btn" + (archActive ? " active" : "");
-    mArchBtn.style.border = "1px solid var(--border-gold)";
-    mArchBtn.style.borderRadius = "6px";
-    mArchBtn.style.whiteSpace = "nowrap";
+    mArchBtn.className = "mobile-tab-btn" + (archActive ? " active" : "");
     mArchBtn.textContent = "君主图鉴";
     mArchBtn.addEventListener("click", () => archBtn.click());
     mobileTabs.appendChild(mArchBtn);
