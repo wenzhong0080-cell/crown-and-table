@@ -170,7 +170,7 @@
     archBtn.innerHTML = `
       <span class="ch-nav-code">全书典藏图鉴</span>
       <span class="ch-nav-title">登场君主、群星与双血脉总览</span>
-      <span class="ch-nav-years">1042 — 1189 史料全集</span>
+      <span class="ch-nav-years">1042 — 1199 史料全集</span>
     `;
     archBtn.addEventListener("click", () => {
       state.viewMode = "archive";
@@ -398,7 +398,7 @@
         pagerHTML += `
           <button type="button" class="pager-btn next" data-goto="archive">
             <span class="pager-dir">查看全书视觉档案馆 →</span>
-            <span class="pager-name">1042—1189 登场君主、骑士群星与双血脉总览</span>
+            <span class="pager-name">1042—1199 登场君主、骑士群星与双血脉总览</span>
           </button>
         `;
       }
@@ -431,7 +431,7 @@
     return `
       <article class="chapter-sheet" id="chapter-sheet-archive">
         <header class="ch-header">
-          <div class="ch-eyebrow">全书 · 视觉档案馆（1042—1189）</div>
+          <div class="ch-eyebrow">全书 · 视觉档案馆（1042—1199）</div>
           <h2 class="ch-title">登场君主、时代群星与双血脉谱系总览</h2>
           <div class="ch-lead">
             11至12世纪欧洲尚无油画，君主与骑士真容皆留存于亚麻刺绣（《贝叶挂毯》）、修道院彩绘手抄本与教堂石雕卧像之中。本馆汇总前两卷全部核心史料真迹图版与血脉世系图（点击任意图版均可全屏放大精读）。
@@ -461,6 +461,30 @@
             title: "“欧洲史上最伟大骑士”威廉·马歇尔锁子甲石雕卧像",
             img: "assets/k10_marshal.jpg",
             caption: "五岁险遭亲爹舍弃、一生五百场比武不败、勒芒火海孤身断后逼退狮心王却绝不杀无甲之敌的中世纪骑士精神化身。",
+          })}
+          ${renderMediaBlock({
+            kind: "artifact",
+            id: "archive-templar",
+            badge: "第二大章 · 大英图书馆13世纪手抄本真迹",
+            title: "圣殿骑士团“双人共骑一马”与黑白双色战旗（马修·帕里斯）",
+            img: "assets/ev_templar.jpg",
+            caption: "个人赤贫、组织永续的中世纪武装跨国银行，依靠共享密押与预留印鉴打通伦敦至耶路撒冷的跨国汇兑。",
+          })}
+          ${renderMediaBlock({
+            kind: "artifact",
+            id: "archive-arsuf",
+            badge: "第二大章 · 19世纪法国大师多雷传世史诗版画",
+            title: "1191年阿苏夫战役：狮心王理查单骑突阵激战萨拉丁主力",
+            img: "assets/ev_arsuf_dore.jpg",
+            caption: "十六天地狱行军与双向“最后一口气”的巅峰心理博弈，奠定了狮心王与萨拉丁交相辉映的千年双雄传奇。",
+          })}
+          ${renderMediaBlock({
+            kind: "artifact",
+            id: "archive-statue",
+            badge: "第二大章 · 伦敦威斯敏斯特宫实景典藏",
+            title: "英国议会大厦正门前的《狮心王理查一世》青铜骑马像",
+            img: "assets/ev_richard_statue.jpg",
+            caption: "在位十年仅住过半年的英雄王，却以沙场荣光替英格兰挣足面子，并意外练出“离了国王照样转”的制度韧性。",
           })}
           ${renderMediaBlock({
             kind: "chart",
