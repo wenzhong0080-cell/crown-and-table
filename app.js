@@ -56,14 +56,20 @@
     ch.blocks.forEach((blk) => {
       if (blk.type === "media") {
         const m = blk.data;
-        if (!m.hideFromCast && (m.kind === "monarch" || m.kind === "chart")) {
+        if (!m.hideFromCast && (m.kind === "monarch" || m.kind === "chart" || m.kind === "map")) {
           const chTag = ch.shortCode || ch.code.split("·")[0].trim();
+          const subLabel =
+            m.kind === "monarch"
+              ? `${chTag}登场 · ${m.reign}`
+              : m.kind === "map"
+                ? `${chTag} · 战役地图`
+                : `${chTag} · 世系大图`;
           castRegistry.push({
             id: m.id,
             kind: m.kind,
             chapterIdx: chIdx,
             name: m.kind === "monarch" ? m.name : m.title,
-            sub: m.kind === "monarch" ? `${chTag}登场 · ${m.reign}` : `${chTag} · 世系大图`,
+            sub: subLabel,
             img: m.img,
           });
         }
@@ -169,8 +175,8 @@
     archBtn.className = "ch-nav-btn" + (archActive ? " active" : "");
     archBtn.innerHTML = `
       <span class="ch-nav-code">全书典藏图鉴</span>
-      <span class="ch-nav-title">登场君主、群星与双血脉总览</span>
-      <span class="ch-nav-years">1042 — 1199 史料全集</span>
+      <span class="ch-nav-title">君主、血脉与历史地图总览</span>
+      <span class="ch-nav-years">1042 — 1199 史料与地图全集</span>
     `;
     archBtn.addEventListener("click", () => {
       state.viewMode = "archive";
@@ -251,7 +257,9 @@
     const thumb =
       c.kind === "monarch"
         ? `<img src="${c.img}" alt="${c.name}" class="cast-avatar" loading="eager" />`
-        : `<span class="cast-chart-icon">❖</span>`;
+        : c.kind === "map"
+          ? `<span class="cast-chart-icon">◈</span>`
+          : `<span class="cast-chart-icon">❖</span>`;
     btn.innerHTML = `
       ${thumb}
       <span class="cast-meta">
@@ -361,6 +369,34 @@
     `;
   }
 
+  function renderFootnotesHTML(ch, chIdx) {
+    const notes = ch.footnotes || [];
+    if (!notes.length) return "";
+    const items = notes
+      .map(
+        (fn) => `
+        <li class="ch-fn-item" id="fn-item-${chIdx}-${fn.num}">
+          <span class="ch-fn-num">[${fn.num}]</span>
+          <div class="ch-fn-content">
+            <span class="ch-fn-label">${fn.label}：</span><span class="ch-fn-text">${fn.html}</span>
+          </div>
+        </li>
+      `
+      )
+      .join("");
+    return `
+      <section class="ch-footnotes" id="ch-footnotes-${chIdx}" aria-label="本篇史料原话注">
+        <div class="ch-fn-head">
+          <span class="ch-fn-title">❖ 本篇史料原话注</span>
+          <span class="ch-fn-hint">点按正文角标可就地浮览，此处汇总全篇英文 / 拉丁文原话与出处</span>
+        </div>
+        <ol class="ch-fn-list">
+          ${items}
+        </ol>
+      </section>
+    `;
+  }
+
   function buildChapterHTML(ch, idx, includePager) {
     const bodyHTML = ch.blocks
       .map((blk) => {
@@ -373,6 +409,8 @@
         return renderMediaBlock(blk.data);
       })
       .join("");
+
+    const footnotesHTML = renderFootnotesHTML(ch, idx);
 
     let pagerHTML = "";
     if (includePager) {
@@ -420,6 +458,7 @@
         <div class="ch-body">
           ${bodyHTML}
         </div>
+        ${footnotesHTML}
         ${pagerHTML}
       </article>
     `;
@@ -434,7 +473,7 @@
           <div class="ch-eyebrow">全书 · 视觉档案馆（1042—1199）</div>
           <h2 class="ch-title">登场君主、时代群星与双血脉谱系总览</h2>
           <div class="ch-lead">
-            11至12世纪欧洲尚无油画，君主与骑士真容皆留存于亚麻刺绣（《贝叶挂毯》）、修道院彩绘手抄本与教堂石雕卧像之中。本馆汇总前两卷全部核心史料真迹图版与血脉世系图（点击任意图版均可全屏放大精读）。
+            11至12世纪欧洲尚无油画，君主与骑士真容皆留存于亚麻刺绣（《贝叶挂毯》）、修道院彩绘手抄本与教堂石雕卧像之中。本馆汇总前两卷全部核心史料真迹图版、血脉世系图与高精度战役路线图（点击任意图版均可全屏放大精读）。
           </div>
         </header>
         <div class="archive-grid">
@@ -452,7 +491,7 @@
             badge: "第二大章 · 13世纪金箔手抄本真迹",
             title: "1170年坎特伯雷大教堂贝克特遇刺图（《卡罗诗篇》）",
             img: "assets/ev_becket.jpg",
-            caption: "沃尔特斯艺术博物馆藏13世纪彩绘手抄本：四名骑士劈向贝克特，右侧伸臂挡剑受伤的正是记录亨利二世名言的目击修道士爱德华·格里姆。",
+            caption: "沃尔特斯艺术博物馆藏13世纪彩绘手抄本：四名骑士劈向贝克特，右侧伸臂挡剑受伤的正是亲历遇刺惨案、事后以拉丁文追记亨利二世怒言的修道士爱德华·格里姆。",
           })}
           ${renderMediaBlock({
             kind: "artifact",
@@ -460,7 +499,7 @@
             badge: "第二大章 · 伦敦圣殿教堂13世纪骑士真迹",
             title: "“欧洲史上最伟大骑士”威廉·马歇尔锁子甲石雕卧像",
             img: "assets/k10_marshal.jpg",
-            caption: "五岁险遭亲爹舍弃、一生五百场比武不败、勒芒火海孤身断后逼退狮心王却绝不杀无甲之敌的中世纪骑士精神化身。",
+            caption: "五岁险遭亲爹舍弃、闯荡全欧洲比武场挑落五百多名骑士少逢敌手、勒芒火海孤身断后逼退狮心王却绝不杀无甲之敌的中世纪骑士精神化身。",
           })}
           ${renderMediaBlock({
             kind: "artifact",
@@ -468,7 +507,7 @@
             badge: "第二大章 · 大英图书馆13世纪手抄本真迹",
             title: "圣殿骑士团“双人共骑一马”与黑白双色战旗（马修·帕里斯）",
             img: "assets/ev_templar.jpg",
-            caption: "个人赤贫、组织永续的中世纪武装跨国银行，依靠共享密押与预留印鉴打通伦敦至耶路撒冷的跨国汇兑。",
+            caption: "个人清贫、组织永续的中世纪武装跨国银行，依托各地分部与契据印鉴体系经营伦敦至耶路撒冷的保管、借贷与跨地汇兑。",
           })}
           ${renderMediaBlock({
             kind: "artifact",
@@ -500,7 +539,39 @@
             badge: "血脉世系图谱 02 · 第三小章",
             title: "诺曼王朝三代夺位与两大千年血脉合流图（1066—1154）",
             img: "assets/chart3_bloodline.png",
-            caption: "揭示亨利一世如何迎回阿尔弗雷德大帝血脉，以及十九年内战如何通过认干儿子条约和平过渡至金雀花王朝。",
+            caption: "揭示亨利一世如何联姻接回盎格鲁-撒克逊末代王室直系近支血脉，以及十九年内战如何通过认干儿子条约和平过渡至金雀花王朝。",
+          })}
+          ${renderMediaBlock({
+            kind: "map",
+            id: "archive-m1",
+            badge: "历史地理与战役路线图 01 · 第一小章",
+            title: "1066年英法地理与三王生死竞速路线图",
+            img: "assets/map1_1066_hastings.png",
+            caption: "标明诺曼底在法国西北角的精确位置与英吉利海峡跨海距离，完整还原挪威哈拉尔入侵、哈罗德二世25天南北狂奔600公里、威廉跨海血战黑斯廷斯并合围伦敦的全程路线。",
+          })}
+          ${renderMediaBlock({
+            kind: "map",
+            id: "archive-m2",
+            badge: "历史地理与战役路线图 02 · 第四小章",
+            title: "1154—1189 安茹帝国疆域与亨利二世终局路线图",
+            img: "assets/map2_angevin_empire.png",
+            caption: "直观对比横跨英法、南抵比利牛斯山的庞大安茹帝国与巴黎周边弹丸之地般的法王直辖领地，并标注邦穆兰—勒芒—图尔—希农的1189父子终局路线。",
+          })}
+          ${renderMediaBlock({
+            kind: "map",
+            id: "archive-m3",
+            badge: "历史地理与战役路线图 03 · 第五小章",
+            title: "第三次十字军东征（1190—1192）跨海远征与圣地战局双图",
+            img: "assets/map3_third_crusade.png",
+            caption: "左图呈现欧洲三王跨海陆东征与埃莉诺翻山送新娘全程路线；右图局部放大巴勒斯坦海岸线，清晰展示阿卡、阿苏夫十六天地狱行军、雅法赠马与贝特努巴掩面止步的地理因果。",
+          })}
+          ${renderMediaBlock({
+            kind: "map",
+            id: "archive-m4",
+            badge: "历史地理与战役路线图 04 · 第六小章",
+            title: "1192—1199 狮心王惊险返航被俘与诺曼底绝唱路线图",
+            img: "assets/map4_richard_return_normandy.png",
+            caption: "左图看清法国南岸封锁如何迫使理查绕道维也纳被俘、以及七旬老母万里送银赎子与诺丁汉舍伍德位置；右图放大塞纳河盖拉德城堡锁喉之势与沙吕冷箭落幕。",
           })}
         </div>
         <div class="ch-pager">
@@ -519,7 +590,142 @@
 
   const container = document.getElementById("chaptersContainer");
 
+  // Footnote Floating Popover (hover on desktop, tap/click everywhere)
+  const fnPopover = document.createElement("div");
+  fnPopover.className = "fn-popover";
+  fnPopover.id = "fnPopover";
+  fnPopover.setAttribute("role", "dialog");
+  fnPopover.setAttribute("aria-hidden", "true");
+  fnPopover.innerHTML = `
+    <div class="fn-pop-head">
+      <span class="fn-pop-badge" id="fnPopBadge"></span>
+      <button type="button" class="fn-pop-close" id="fnPopClose" aria-label="关闭注释">×</button>
+    </div>
+    <div class="fn-pop-label" id="fnPopLabel"></div>
+    <div class="fn-pop-body" id="fnPopBody"></div>
+    <div class="fn-pop-foot">
+      <button type="button" class="fn-pop-jump" id="fnPopJump">跳转至文末完整注释 ↓</button>
+    </div>
+  `;
+  document.body.appendChild(fnPopover);
+
+  const fnPopBadge = document.getElementById("fnPopBadge");
+  const fnPopLabel = document.getElementById("fnPopLabel");
+  const fnPopBody = document.getElementById("fnPopBody");
+  const fnPopClose = document.getElementById("fnPopClose");
+  const fnPopJump = document.getElementById("fnPopJump");
+
+  let activeFnBtn = null;
+  let activeFnMeta = null;
+  let fnHideTimer = null;
+  let fnPinnedByClick = false;
+
+  function hideFnPopover() {
+    clearTimeout(fnHideTimer);
+    fnPopover.classList.remove("open");
+    fnPopover.setAttribute("aria-hidden", "true");
+    if (activeFnBtn) {
+      activeFnBtn.classList.remove("active");
+      activeFnBtn = null;
+    }
+    activeFnMeta = null;
+    fnPinnedByClick = false;
+  }
+
+  function positionFnPopover(anchorBtn) {
+    const rect = anchorBtn.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const margin = 12;
+    const popW = Math.min(420, vw - margin * 2);
+    fnPopover.style.width = popW + "px";
+
+    // Measure height while visible-offscreen or open
+    const popH = fnPopover.offsetHeight || 150;
+    let left = rect.left + rect.width / 2 - popW / 2;
+    left = Math.max(margin, Math.min(vw - popW - margin, left));
+
+    const spaceAbove = rect.top - 72;
+    const spaceBelow = vh - rect.bottom - margin;
+    let top;
+    if (spaceAbove >= popH + 10 || spaceAbove > spaceBelow) {
+      top = Math.max(64, rect.top - popH - 10);
+    } else {
+      top = Math.min(vh - popH - margin, rect.bottom + 10);
+    }
+
+    fnPopover.style.left = Math.round(left) + "px";
+    fnPopover.style.top = Math.round(top) + "px";
+  }
+
+  function showFnPopover(btn, pinned) {
+    const chIdx = parseInt(btn.getAttribute("data-fn-ch"), 10);
+    const fnNum = parseInt(btn.getAttribute("data-fn-num"), 10);
+    const ch = data.chapters[chIdx];
+    const fn = ch && ch.footnotes ? ch.footnotes.find((x) => x.num === fnNum) : null;
+    if (!fn) return;
+
+    clearTimeout(fnHideTimer);
+    if (activeFnBtn && activeFnBtn !== btn) activeFnBtn.classList.remove("active");
+    activeFnBtn = btn;
+    activeFnMeta = { chIdx, fnNum };
+    fnPinnedByClick = pinned;
+    btn.classList.add("active");
+
+    fnPopBadge.textContent = `史料原话 · 注 [${fn.num}]`;
+    fnPopLabel.textContent = fn.label;
+    fnPopBody.innerHTML = fn.html;
+
+    fnPopover.classList.add("open");
+    fnPopover.setAttribute("aria-hidden", "false");
+    positionFnPopover(btn);
+  }
+
+  fnPopClose.addEventListener("click", (e) => {
+    e.stopPropagation();
+    hideFnPopover();
+  });
+
+  fnPopJump.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!activeFnMeta) return;
+    const { chIdx, fnNum } = activeFnMeta;
+    hideFnPopover();
+    const target = document.getElementById(`fn-item-${chIdx}-${fnNum}`);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.classList.remove("fn-flash");
+      void target.offsetWidth;
+      target.classList.add("fn-flash");
+      setTimeout(() => target.classList.remove("fn-flash"), 2000);
+    }
+  });
+
+  fnPopover.addEventListener("mouseenter", () => {
+    clearTimeout(fnHideTimer);
+  });
+
+  fnPopover.addEventListener("mouseleave", () => {
+    if (!fnPinnedByClick) {
+      fnHideTimer = setTimeout(hideFnPopover, 180);
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!fnPopover.classList.contains("open")) return;
+    if (fnPopover.contains(e.target)) return;
+    if (e.target.closest && e.target.closest(".fn-ref")) return;
+    hideFnPopover();
+  });
+
+  window.addEventListener("resize", () => {
+    if (activeFnBtn && fnPopover.classList.contains("open")) {
+      positionFnPopover(activeFnBtn);
+    }
+  });
+
   function renderMain() {
+    hideFnPopover();
     if (state.viewMode === "single") {
       const ch = data.chapters[state.currentChapter] || data.chapters[0];
       if (ch.acts && ch.acts.length) {
@@ -572,6 +778,27 @@
         const chIdx = parseInt(btn.getAttribute("data-jump-ch"), 10);
         const actId = btn.getAttribute("data-jump-act");
         jumpToAct(chIdx, actId);
+      });
+    });
+
+    container.querySelectorAll(".fn-ref").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (activeFnBtn === btn && fnPinnedByClick && fnPopover.classList.contains("open")) {
+          hideFnPopover();
+        } else {
+          showFnPopover(btn, true);
+        }
+      });
+      btn.addEventListener("mouseenter", () => {
+        if (window.matchMedia && window.matchMedia("(hover: hover)").matches) {
+          if (!fnPinnedByClick) showFnPopover(btn, false);
+        }
+      });
+      btn.addEventListener("mouseleave", () => {
+        if (!fnPinnedByClick) {
+          fnHideTimer = setTimeout(hideFnPopover, 220);
+        }
       });
     });
 
@@ -771,7 +998,10 @@
   document.getElementById("btnLightboxClose").addEventListener("click", closeLightbox);
   document.getElementById("lightboxBackdrop").addEventListener("click", closeLightbox);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && lb.classList.contains("open")) closeLightbox();
+    if (e.key === "Escape") {
+      if (lb.classList.contains("open")) closeLightbox();
+      if (fnPopover.classList.contains("open")) hideFnPopover();
+    }
   });
 
   // Reading Progress Bar + Active Act Scroll-Spy
@@ -786,6 +1016,14 @@
           const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
           progressBar.style.width = pct.toFixed(1) + "%";
           updateActiveActOnScroll();
+          if (activeFnBtn && fnPopover.classList.contains("open")) {
+            const r = activeFnBtn.getBoundingClientRect();
+            if (r.top < 56 || r.bottom > window.innerHeight - 20) {
+              hideFnPopover();
+            } else {
+              positionFnPopover(activeFnBtn);
+            }
+          }
           ticking = false;
         });
         ticking = true;
